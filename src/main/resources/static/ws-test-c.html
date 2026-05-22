@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧪 Test WebSocket - Sistema de Alertas</title>
+
+    <!-- Librerías WebSocket -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            margin-bottom: 30px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status.connected .status-dot {
+            background: #10b981;
+        }
+
+        .status.disconnected .status-dot {
+            background: #ef4444;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .section {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .section h3 {
+            margin-bottom: 15px;
+            color: #374151;
+            font-size: 18px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .messages-container {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .message {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .message-type {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        .message-time {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .message-content {
+            color: #374151;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .message-level {
+            display: inline-block;
+            background: #fbbf24;
+            color: #78350f;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #9ca3af;
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 10px;
+            opacity: 0.5;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid #e5e7eb;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: 5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🧪 Test WebSocket - Sistema de Alertas</h1>
+        <p>Prueba en tiempo real del sistema de notificaciones</p>
+    </div>
+
+    <div class="content">
+        <!-- Estado de Conexión -->
+        <div class="status-bar">
+            <div id="status" class="status disconnected">
+                <div class="status-dot"></div>
+                <span id="statusText">Desconectado</span>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="connect()" id="btnConnect">🔌 Conectar</button>
+                <button class="btn btn-danger" onclick="disconnect()" id="btnDisconnect" disabled>🔴 Desconectar</button>
+            </div>
+        </div>
+
+        <!-- Configuración -->
+        <div class="section">
+            <h3>⚙️ Configuración de Usuario</h3>
+            <div class="form-group">
+                <label for="userId">ID de Usuario a Monitorear:</label>
+                <input type="number" id="userId" value="7" min="1" />
+            </div>
+            <div class="form-group">
+                <label for="serverUrl">URL del Servidor:</label>
+                <input type="text" id="serverUrl" value="http://localhost:8080" />
+            </div>
+        </div>
+
+        <!-- Enviar Notificación de Prueba -->
+        <div class="section">
+            <h3>📤 Enviar Notificación de Prueba</h3>
+            <div class="form-group">
+                <label for="tipoAlerta">Tipo de Alerta:</label>
+                <select id="tipoAlerta">
+                    <option value="TAREA_ASIGNADA">Tarea Asignada</option>
+                    <option value="TAREA_PROXIMA_VENCER">Tarea Próxima a Vencer</option>
+                    <option value="TAREA_VENCIDA">Tarea Vencida</option>
+                    <option value="TAREA_ESCALADA">Tarea Escalada</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="mensaje">Mensaje:</label>
+                <textarea id="mensaje" rows="3" placeholder="Escribe tu mensaje de prueba aquí...">¡Hola! Esta es una notificación de prueba 🎉</textarea>
+            </div>
+            <button class="btn btn-success" onclick="enviarNotificacionTest()">📨 Enviar Notificación</button>
+            <button class="btn btn-primary" onclick="enviarBroadcast()">📢 Enviar a Todos</button>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="section">
+            <h3>📊 Estadísticas</h3>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalMensajes">0</div>
+                    <div class="stat-label">Mensajes Recibidos</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="tiempoConectado">00:00</div>
+                    <div class="stat-label">Tiempo Conectado</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="ultimoMensaje">Nunca</div>
+                    <div class="stat-label">Último Mensaje</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mensajes Recibidos -->
+        <div class="section">
+            <h3>📨 Mensajes Recibidos en Tiempo Real</h3>
+            <button class="btn btn-danger" onclick="limpiarMensajes()" style="margin-bottom: 15px;">🗑️ Limpiar</button>
+            <div class="messages-container" id="messages">
+                <div class="empty-state">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+                    </svg>
+                    <p>No hay mensajes aún. Conecta al WebSocket para empezar a recibir notificaciones.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Audio para notificaciones -->
+<audio id="notificationSound" preload="auto">
+    <source src="data:audio/wav;base64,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" type="audio/wav">
+</audio>
+
+<script>
+    let stompClient = null;
+    let isConnected = false;
+    let messageCount = 0;
+    let connectionStartTime = null;
+    let timerInterval = null;
+
+    function connect() {
+        const userId = document.getElementById('userId').value;
+        const serverUrl = document.getElementById('serverUrl').value;
+
+        const socket = new SockJS(serverUrl + '/ws');
+        stompClient = Stomp.over(socket);
+
+        // Deshabilitar logs de debug (opcional)
+        stompClient.debug = () => {};
+
+        // Conectar
+        stompClient.connect({}, function(frame) {
+            console.log('✅ Conectado:', frame);
+            isConnected = true;
+            updateConnectionStatus(true);
+            connectionStartTime = new Date();
+            startTimer();
+
+            // Suscribirse al canal del usuario
+            stompClient.subscribe('/topic/alertas/' + userId, function(message) {
+                console.log('📬 Mensaje recibido:', message.body);
+                const alerta = JSON.parse(message.body);
+                mostrarMensaje(alerta);
+                playNotificationSound();
+                messageCount++;
+                updateStats();
+            });
+
+            // Suscribirse al canal global
+            stompClient.subscribe('/topic/global', function(message) {
+                console.log('📢 Broadcast recibido:', message.body);
+                const alerta = JSON.parse(message.body);
+                mostrarMensaje(alerta);
+                playNotificationSound();
+                messageCount++;
+                updateStats();
+            });
+
+            console.log('🔔 Suscrito a /topic/alertas/' + userId);
+            console.log('🔔 Suscrito a /topic/global');
+
+        }, function(error) {
+            console.error('❌ Error:', error);
+            updateConnectionStatus(false);
+            alert('Error al conectar: ' + error);
+        });
+    }
+
+    function disconnect() {
+        if (stompClient !== null) {
+            stompClient.disconnect(() => {
+                console.log('👋 Desconectado');
+                isConnected = false;
+                updateConnectionStatus(false);
+                stopTimer();
+            });
+        }
+    }
+
+    function updateConnectionStatus(connected) {
+        const status = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+        const btnConnect = document.getElementById('btnConnect');
+        const btnDisconnect = document.getElementById('btnDisconnect');
+
+        if (connected) {
+            status.className = 'status connected';
+            statusText.textContent = 'Conectado';
+            btnConnect.disabled = true;
+            btnDisconnect.disabled = false;
+        } else {
+            status.className = 'status disconnected';
+            statusText.textContent = 'Desconectado';
+            btnConnect.disabled = false;
+            btnDisconnect.disabled = true;
+        }
+    }
+
+    function mostrarMensaje(alerta) {
+        const messagesDiv = document.getElementById('messages');
+
+        // Eliminar mensaje de estado vacío si existe
+        const emptyState = messagesDiv.querySelector('.empty-state');
+        if (emptyState) {
+            emptyState.remove();
+        }
+
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message';
+
+        const tipoIcon = {
+            'TAREA_ASIGNADA': '📋',
+            'TAREA_PROXIMA_VENCER': '⏰',
+            'TAREA_VENCIDA': '⚠️',
+            'TAREA_ESCALADA': '🔺'
+        };
+
+        messageDiv.innerHTML = `
+                <div class="message-header">
+                    <div class="message-type">
+                        ${tipoIcon[alerta.tipo] || '📬'} ${alerta.tipo || 'NOTIFICACIÓN'}
+                    </div>
+                    <div class="message-time">
+                        ${new Date(alerta.fecha).toLocaleTimeString('es-ES')}
+                    </div>
+                </div>
+                <div class="message-content">
+                    ${alerta.mensaje || 'Sin mensaje'}
+                    ${alerta.tareaTitulo ? '<br><strong>Tarea:</strong> ' + alerta.tareaTitulo : ''}
+                </div>
+                ${alerta.nivelEscalamiento > 0 ?
+            '<span class="message-level">⬆️ Escalamiento Nivel ' + alerta.nivelEscalamiento + '</span>'
+            : ''}
+            `;
+
+        messagesDiv.insertBefore(messageDiv, messagesDiv.firstChild);
+
+        // Limitar a 50 mensajes
+        while (messagesDiv.children.length > 50) {
+            messagesDiv.removeChild(messagesDiv.lastChild);
+        }
+    }
+
+    function playNotificationSound() {
+        const audio = document.getElementById('notificationSound');
+        audio.play().catch(e => console.log('No se pudo reproducir sonido'));
+    }
+
+    async function enviarNotificacionTest() {
+        const userId = document.getElementById('userId').value;
+        const mensaje = document.getElementById('mensaje').value;
+        const tipo = document.getElementById('tipoAlerta').value;
+        const serverUrl = document.getElementById('serverUrl').value;
+
+        try {
+            const response = await fetch(serverUrl + '/api/notificaciones/test', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    usuarioId: parseInt(userId),
+                    mensaje: mensaje,
+                    tipo: tipo
+                })
+            });
+
+            if (response.ok) {
+                console.log('✅ Notificación enviada');
+                alert('✅ Notificación enviada correctamente');
+            } else {
+                console.error('❌ Error enviando notificación');
+                alert('❌ Error: ' + response.statusText);
+            }
+        } catch (error) {
+            console.error('❌ Error:', error);
+            alert('❌ Error de conexión: ' + error.message);
+        }
+    }
+
+    async function enviarBroadcast() {
+        const mensaje = document.getElementById('mensaje').value;
+        const serverUrl = document.getElementById('serverUrl').value;
+
+        try {
+            const response = await fetch(serverUrl + '/api/notificaciones/broadcast', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ mensaje: mensaje })
+            });
+
+            if (response.ok) {
+                console.log('✅ Broadcast enviado');
+                alert('✅ Broadcast enviado a todos los usuarios');
+            } else {
+                console.error('❌ Error enviando broadcast');
+                alert('❌ Error: ' + response.statusText);
+            }
+        } catch (error) {
+            console.error('❌ Error:', error);
+            alert('❌ Error de conexión: ' + error.message);
+        }
+    }
+
+    function limpiarMensajes() {
+        const messagesDiv = document.getElementById('messages');
+        messagesDiv.innerHTML = `
+                <div class="empty-state">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+                    </svg>
+                    <p>Mensajes limpiados. Esperando nuevas notificaciones...</p>
+                </div>
+            `;
+        messageCount = 0;
+        updateStats();
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            if (connectionStartTime) {
+                const elapsed = new Date() - connectionStartTime;
+                const minutes = Math.floor(elapsed / 60000);
+                const seconds = Math.floor((elapsed % 60000) / 1000);
+                document.getElementById('tiempoConectado').textContent =
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        connectionStartTime = null;
+        document.getElementById('tiempoConectado').textContent = '00:00';
+    }
+
+    <!--
+    function updateStats() {
+        document.getElementById('totalMensajes').textContent = messageCount;
+        document.getElementById('ultim
+            -->
+</script>
+</body>
+</html>

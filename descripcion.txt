@@ -1,0 +1,48 @@
+Resumen de la Implementación
+Componentes Clave
+
+Modelo Jerárquico:
+
+Cada usuario tiene un superior y un hierarchyPath materializado
+El hierarchyPath permite consultas eficientes (ej: /1/2/4/7/)
+Cache en el servicio de jerarquía para optimizar rendimiento
+
+
+Sistema de Escalamiento:
+
+Scheduler ejecuta cada minuto para verificar tareas vencidas
+Configuración flexible por rol (tiempos de escalamiento personalizables)
+Escalamiento automático hacia el superior jerárquico
+Múltiples niveles de escalamiento hasta llegar al rol A
+
+
+Tipos de Alertas:
+
+TAREA_ASIGNADA: Cuando se crea la tarea
+TAREA_PROXIMA_VENCER: Alerta preventiva
+TAREA_VENCIDA: Cuando se vence el plazo
+TAREA_ESCALADA: Cuando escala al nivel superior
+
+
+Permisos Jerárquicos:
+
+Cada usuario ve solo sus tareas y las de sus subordinados
+Rol A ve absolutamente todo
+Verificación de permisos en cada operación
+
+
+Notificaciones Multi-Canal:
+
+Email: Asíncrono con plantillas HTML
+WebSocket: Notificaciones en tiempo real
+Extensible para SMS, Slack, Push notifications
+
+
+
+Flujo de Escalamiento
+1. Tarea asignada a usuario D → Alerta enviada
+2. Pasa tiempo límite → Tarea VENCIDA
+3. Pasa tiempo de escalamiento (60 min) → Escala a supervisor C
+4. Supervisor C recibe alerta de escalamiento nivel 1
+5. Si C no resuelve en 120 min → Escala a gerente B
+6. Si B no resuelve en 240 min → Escala a CEO (A)

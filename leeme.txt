@@ -1,0 +1,210 @@
+# Dockerfile para la aplicación Spring Boot
+
+# Usar imagen base de Java
+FROM eclipse-temurin:17-jdk-alpine AS build
+
+WORKDIR /app
+
+  # Copiar archivos de Maven
+COPY pom.xml .
+COPY mvnw .
+COPY .mvn .mvn
+
+  # Descargar dependencias
+RUN ./mvnw dependency:go-offline -B
+
+  # Copiar código fuente
+COPY src src
+
+  # Compilar aplicación
+RUN ./mvnw package -DskipTests
+
+  # Imagen final
+FROM eclipse-temurin:17-jre-alpine
+
+WORKDIR /app
+
+  # Copiar JAR desde build stage
+COPY --from=build /app/target/*.jar app.jar
+
+  # Crear directorio para logs
+RUN mkdir -p /app/logs
+
+  # Exponer puerto
+EXPOSE 8080
+
+  # Ejecutar aplicación
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+
+# init-scripts/01-init.sql - Script de inicialización de BD
+
+
+# Comandos útiles de Docker:
+
+# Iniciar todos los servicios:
+# docker-compose up -d
+
+# Ver logs de la aplicación:
+# docker-compose logs -f app
+
+# Detener todos los servicios:
+# docker-compose down
+
+# Reiniciar solo la aplicación:
+# docker-compose restart app
+
+# Acceder a PostgreSQL:
+# docker-compose exec postgres psql -U postgres -d alertas_db
+
+# Limpiar todo (incluidos volúmenes):
+# docker-compose down -v
+
+# Reconstruir la aplicación:
+# docker-compose up -d --build app
+
+MAS:
+
+PASOS PARA GENERAR DATOS DE PRUEBA EN LA BBDD:
+
+crear ddbb
+docker exec -it mi-postgres createdb -U postgres alertas_db
+
+SI FALLA
+
+Entrar al contenedor donde ejecuta postgres
+docker exec -it alertas-postgres bash
+
+Conectar con postgres
+psql -U postgres
+
+crear bbdd desde el bash:
+createdb alertas_db;
+
+
+
+Ver la BBDD creadas y otros comandos
+
+\l  Todas las bases de datos creadas.
+\dt Las tablas de la base de datos actual.
+\dn Los esquemas (schemas) disponibles.
+\du Los usuarios y sus roles/permisos.
+\q salir
+
+
+ALTER TABLE usuarios ALTER COLUMN id RESTART WITH 1;
+
+
+Borrar la BBDD desde adentro de postgres para generar datos nuevos:
+1) Me cambio a la bbdd postgres: \c postgres
+2) DROP DATABASE alertas_db;
+
+Generar datos:
+1) Crear la BBDD desde postgres: CREATE DATABASE alertas_db;
+2) Arrancar la App (una sola vez) para crear la tablas desde HBN
+3) Meter a mano el CERO
+
+hierarchy path:/1/
+nivel jerarquico: 0
+nombre: Mario Perello
+pasword: $2a$12$bSRKZrsQFSO42Rbp0zTNo.hITj0dRgT6sjyelJsZV/wXqglvOby5W
+rol: A
+superior_id: NULL
+
+4) Ejecutar de nuevo la APP y desactivar DataFaker despues.
+---
+# URLs de acceso:
+
+# Aplicación: http://localhost:8080
+# Swagger UI: http://localhost:8080/swagger-ui.html
+# MailHog (emails): http://localhost:8025
+# Adminer (DB): http://localhost:8081
+# Prometheus: http://localhost:9090
+# Grafana: http://localhost:3000 (admin/admin)
+
+
+Resumen de la Implementación
+Componentes Clave
+
+Modelo Jerárquico:
+
+Cada usuario tiene un superior y un hierarchyPath materializado
+El hierarchyPath permite consultas eficientes (ej: /1/2/4/7/)
+Cache en el servicio de jerarquía para optimizar rendimiento
+
+
+Sistema de Escalamiento:
+
+Scheduler ejecuta cada minuto para verificar tareas vencidas
+Configuración flexible por rol (tiempos de escalamiento personalizables)
+Escalamiento automático hacia el superior jerárquico
+Múltiples niveles de escalamiento hasta llegar al rol A
+
+
+Tipos de Alertas:
+
+TAREA_ASIGNADA: Cuando se crea la tarea
+TAREA_PROXIMA_VENCER: Alerta preventiva
+TAREA_VENCIDA: Cuando se vence el plazo
+TAREA_ESCALADA: Cuando escala al nivel superior
+
+
+Permisos Jerárquicos:
+
+Cada usuario ve solo sus tareas y las de sus subordinados
+Rol A ve absolutamente todo
+Verificación de permisos en cada operación
+
+
+Notificaciones Multi-Canal:
+
+Email: Asíncrono con plantillas HTML
+WebSocket: Notificaciones en tiempo real
+Extensible para SMS, Slack, Push notifications
+
+
+
+  # Aplicación Spring Boot
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: alertas-app
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/alertas_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_REDIS_HOST: redis
+      SPRING_MAIL_HOST: mailhog
+      SPRING_MAIL_PORT: 1025
+      JWT_SECRET: TuSecretoSuperSeguroQueDebeSerMuyLargoYAleatorio123456789
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - alertas-network
+    volumes:
+      - ./logs:/app/logs
+
+Alertas Json
+
+{
+    "titulo": "Alerta Maxima",
+    "descripcion": "Cuando suene debes hacerte la señal de la cruz",
+    "asignadoAId": 50,
+    "fechaLimite": "2026-01-20T00:00:00",
+    "esCritica": "true"
+}
+
+{
+    "titulo": "Alerta Mediocre",
+    "descripcion": "Esta alerta no es para preocuparse, de ahi su titulo",
+    "asignadoAId": 50,
+    "fechaLimite": "2026-01-20T00:00:00",
+    "esCritica": "true"
+}

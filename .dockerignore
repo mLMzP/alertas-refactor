@@ -1,0 +1,10 @@
+# .dockerignore
+
+  target/
+  !target/*.jar
+  .mvn/wrapper/maven-wrapper.jar
+  .git
+  .gitignore
+  README.md
+  *.log
+  *.tmp

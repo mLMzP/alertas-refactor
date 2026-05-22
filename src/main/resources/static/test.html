@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>STOMP Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+<button onclick="conectar()">1. Conectar</button>
+<button onclick="suscribir()">2. Suscribirse</button>
+<button onclick="enviar()">3. Enviar Mensaje</button>
+<div id="log"></div>
+
+<script>
+    var stompClient = null;
+    function conectar() {
+        var socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+        stompClient.connect({}, function (frame) {
+            document.getElementById('log').innerHTML += '<p>Conectado: ' + frame + '</p>';
+        });
+    }
+    function suscribir() {
+        stompClient.subscribe('/topic/notificaciones', function (saludo) {
+            alert("Servidor dice: " + saludo.body);
+        });
+    }
+    function enviar() {
+        stompClient.send("/app/enviar-mensaje", {}, "Hola desde el navegador!");
+    }
+</script>
+</body>
+</html>
